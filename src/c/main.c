@@ -26,8 +26,7 @@
 
 #define MARQUEE_START_PAUSE_MS 600
 #define MARQUEE_END_PAUSE_MS 1200
-#define MARQUEE_TICK_MS 100
-#define MARQUEE_STEP_PX 3
+#define MARQUEE_TICK_MS 90
 
 #if defined(PBL_PLATFORM_APLITE)
   #define APPMESSAGE_INBOX_SIZE 128
@@ -45,6 +44,7 @@ typedef struct {
 static Window *s_window;
 static Layer *s_events_layer;
 static Layer *s_marquee_layer;
+static GFont s_custom_font_small;
 static GFont s_custom_font;
 static GFont s_font;
 static int16_t s_line_height = NORMAL_LINE_HEIGHT;
@@ -82,9 +82,9 @@ static void refresh_theme(void) {
 static void apply_font_size(void) {
   switch (s_config.font_size) {
     case FONT_SIZE_SMALL:
-      s_font = fonts_get_system_font(FONT_KEY_GOTHIC_14);
-      s_line_height = 13;
-      s_line_box_height = 17;
+      s_font = s_custom_font_small;
+      s_line_height = 12;
+      s_line_box_height = 16;
       break;
     case FONT_SIZE_LARGE:
       s_font = fonts_get_system_font(FONT_KEY_GOTHIC_18);
@@ -103,6 +103,40 @@ static void apply_font_size(void) {
       s_line_box_height = NORMAL_LINE_BOX_HEIGHT;
       break;
   }
+}
+
+static int16_t marquee_step_px(void) {
+  switch (s_config.font_size) {
+    case FONT_SIZE_SMALL:
+      return 2;
+    case FONT_SIZE_LARGE:
+      return 4;
+    case FONT_SIZE_XL:
+      return 5;
+    case FONT_SIZE_NORMAL:
+    default:
+      return 3;
+  }
+}
+
+static bool has_non_ascii(const char *text) {
+  if (text == NULL) {
+    return false;
+  }
+  for (const unsigned char *p = (const unsigned char *)text; *p != '\0'; p++) {
+    if (*p >= 0x80u) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static GFont font_for_text(const char *text) {
+  if ((s_config.font_size == FONT_SIZE_NORMAL || s_config.font_size == FONT_SIZE_SMALL) &&
+      has_non_ascii(text)) {
+    return fonts_get_system_font(FONT_KEY_GOTHIC_14);
+  }
+  return s_font;
 }
 
 /************************** Color Mapping ****************************/
@@ -279,7 +313,7 @@ static void marquee_tick(void *context) {
       s_marquee_timer = app_timer_register(MARQUEE_TICK_MS, marquee_tick, NULL);
       break;
     case MARQUEE_SCROLL:
-      s_marquee_offset += MARQUEE_STEP_PX;
+      s_marquee_offset += marquee_step_px();
       if (s_marquee_offset >= s_marquee_overflow) {
         s_marquee_offset = s_marquee_overflow;
         s_marquee_phase = MARQUEE_PAUSE_END;
@@ -342,7 +376,7 @@ static void marquee_trigger_latest(void) {
 
     GSize measured = graphics_text_layout_get_content_size(
       entry->text,
-      s_font,
+      font_for_text(entry->text),
       GRect(0, 0, 2000, s_line_box_height),
       GTextOverflowModeFill,
       GTextAlignmentLeft
@@ -350,7 +384,7 @@ static void marquee_trigger_latest(void) {
     if (measured.w > view_w) {
       s_marquee_age = (int)age;
       s_marquee_text_w = measured.w;
-      s_marquee_overflow = measured.w - view_w + 4;
+      s_marquee_overflow = measured.w - view_w + 6;
       s_marquee_offset = 0;
       s_marquee_phase = MARQUEE_PAUSE_START;
       layer_set_frame(s_marquee_layer, GRect(bounds.origin.x + H_PAD, y, view_w, s_line_box_height));
@@ -388,7 +422,7 @@ static void marquee_layer_update(Layer *layer, GContext *ctx) {
   graphics_draw_text(
     ctx,
     entry->text,
-    s_font,
+    font_for_text(entry->text),
     GRect(-s_marquee_offset, 0, s_marquee_text_w + 8, bounds.size.h),
     GTextOverflowModeFill,
     GTextAlignmentLeft,
@@ -450,7 +484,7 @@ static void events_layer_update(Layer *layer, GContext *ctx) {
     graphics_draw_text(
       ctx,
       entry->text,
-      s_font,
+      font_for_text(entry->text),
       GRect(bounds.origin.x + H_PAD, y, text_width, s_line_box_height),
       GTextOverflowModeTrailingEllipsis,
       GTextAlignmentLeft,
@@ -641,6 +675,7 @@ static void window_load(Window *window) {
   refresh_theme();
   window_set_background_color(window, bg_color());
 
+  s_custom_font_small = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_12));
   s_custom_font = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_15));
   apply_font_size();
 
@@ -703,6 +738,8 @@ static void window_unload(Window *window) {
   layer_destroy(s_events_layer);
   s_events_layer = NULL;
 
+  fonts_unload_custom_font(s_custom_font_small);
+  s_custom_font_small = NULL;
   fonts_unload_custom_font(s_custom_font);
   s_custom_font = NULL;
   s_font = NULL;

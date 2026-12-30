@@ -12,6 +12,11 @@
       "media": [
         {
           "type": "font",
+          "name": "FONT_12",
+          "file": "fonts/lucida.ttf"
+        },
+        {
+          "type": "font",
           "name": "FONT_15",
           "file": "fonts/lucida.ttf"
         },

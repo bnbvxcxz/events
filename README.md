@@ -4,7 +4,7 @@ A rewrite of the [Events](https://github.com/C-D-Lewis/pebble-dev/tree/master/wa
 
 ## What changed
 
-- Runs full-width on `aplite`, `basalt`, `chalk`, `diorite`, and `emery` (Pebble Time 2), and resizes for Timeline Quick View (`unobstructed_area_service`).
+- Runs full-width on `aplite`, `basalt`, `diorite`, and `emery` (Pebble Time 2), and resizes for Timeline Quick View (`unobstructed_area_service`).
 - Replaced storage and animation handling with a fixed-size ring buffer and FIFO animation queue in `src/c/event_log.{h,c}`. It doesn't use `malloc`, ignores duplicate state updates, and persists history in chunks across reloads.
 - Moved event sources into a plugin registry (`src/c/plugins.{h,c}`). Built-in sources cover `time` (12h/24h, configurable interval), `quiet_time`, `bluetooth`, `battery`, `focus` (off by default), and `health` step milestones (`PBL_HEALTH`).
 - Added phone-side sources in `src/pkjs/index.js` using Pebble 2.0+'s `Pebble.subscribeToSource()` preview API for `music/track`, `phone/phone_state`, and optional `calendar/event`.

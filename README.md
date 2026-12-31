@@ -1,17 +1,15 @@
 # Events
 
-A rewritten, Pebble Time 2–friendly version of the **Events** watchface originally created by **Chris Lewis (C-D-Lewis)**:
+A rewrite of the [Events](https://github.com/C-D-Lewis/pebble-dev/tree/master/watchfaces/events) watchface by Chris Lewis (C-D-Lewis), updated to fit Pebble Time 2 (`emery`) and newer Pebble features.
 
-- Original repository: <https://github.com/C-D-Lewis/pebble-dev/tree/master/watchfaces/events>
+## What changed
 
-## What's new in the rewrite
-
-- **Full-width dynamic layout** for `aplite`, `basalt`, `chalk`, `diorite`, and `emery` (Pebble Time 2), plus Timeline Quick View support via `unobstructed_area_service`.
-- **Zero-malloc ring buffer & FIFO animation queue** (`src/c/event_log.{h,c}`) with chunked persistence across reloads and deduplication of unchanged state.
-- **Modular on-watch plugin registry** (`src/c/plugins.{h,c}`) with built-in sources: `time` (configurable 12h/24h and interval), `quiet_time`, `bluetooth`, `battery`, `focus` (off by default), and `health` step milestones (`PBL_HEALTH`).
-- **Pebble 2.0+ Plugin Preview integration** (`src/pkjs/index.js`) for `music/track`, `phone/phone_state`, and optional `calendar/event`, using `Pebble.subscribeToSource()`.
-- **Per-type dimming & active-only marquee**: the latest entry of each type stays bright while older superseded entries dim to `GColorDarkGray` on color displays. Wrist flick / firm tap (and once on open) runs a one-shot marquee on the latest active overflowing line.
-- **Display settings** via PebbleKit JS config page: Dark / Light / Auto (scheduled) theme, text size (`Small` Gothic 14, `Normal` Lucida 15, `Large` Gothic 18, `XL` Gothic 24), time format & interval, vibration toggle, and individual source toggles.
+- Runs full-width on `aplite`, `basalt`, `chalk`, `diorite`, and `emery` (Pebble Time 2), and resizes for Timeline Quick View (`unobstructed_area_service`).
+- Replaced storage and animation handling with a fixed-size ring buffer and FIFO animation queue in `src/c/event_log.{h,c}`. It doesn't use `malloc`, ignores duplicate state updates, and persists history in chunks across reloads.
+- Moved event sources into a plugin registry (`src/c/plugins.{h,c}`). Built-in sources cover `time` (12h/24h, configurable interval), `quiet_time`, `bluetooth`, `battery`, `focus` (off by default), and `health` step milestones (`PBL_HEALTH`).
+- Added phone-side sources in `src/pkjs/index.js` using Pebble 2.0+'s `Pebble.subscribeToSource()` preview API for `music/track`, `phone/phone_state`, and optional `calendar/event`.
+- On color watches, only the newest entry of each type stays bright; older ones dim to `GColorDarkGray`. If the latest active line overflows, it scrolls once on open and again on a wrist flick or firm tap.
+- Added a PebbleKit JS settings page for theme (Dark, Light, or scheduled Auto), text size (`Small` Lucida 12, `Normal` Lucida 15, `Large` Gothic 18, `XL` Gothic 24), time format and interval, vibration, and individual source toggles.
 
 ## Building
 

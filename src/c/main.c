@@ -26,7 +26,7 @@
 
 #define MARQUEE_START_PAUSE_MS 600
 #define MARQUEE_END_PAUSE_MS 1200
-#define MARQUEE_TICK_MS 90
+#define MARQUEE_TICK_MS 120
 
 #if defined(PBL_PLATFORM_APLITE)
   #define APPMESSAGE_INBOX_SIZE 128
@@ -50,6 +50,8 @@ static GFont s_font;
 static int16_t s_line_height = NORMAL_LINE_HEIGHT;
 static int16_t s_line_box_height = NORMAL_LINE_BOX_HEIGHT;
 static bool s_is_dark = true;
+static bool s_visible = false;
+static bool s_tap_subscribed = false;
 static EventLog s_log;
 static AppConfig s_config;
 
@@ -108,14 +110,14 @@ static void apply_font_size(void) {
 static int16_t marquee_step_px(void) {
   switch (s_config.font_size) {
     case FONT_SIZE_SMALL:
-      return 2;
+      return 3;
     case FONT_SIZE_LARGE:
-      return 4;
-    case FONT_SIZE_XL:
       return 5;
+    case FONT_SIZE_XL:
+      return 6;
     case FONT_SIZE_NORMAL:
     default:
-      return 3;
+      return 4;
   }
 }
 
@@ -282,6 +284,7 @@ static void history_load(void) {
 /************************** Marquee (one-shot on shake) **************/
 
 static void marquee_stop(void) {
+  bool was_active = (s_marquee_age >= 0);
   if (s_marquee_timer != NULL) {
     app_timer_cancel(s_marquee_timer);
     s_marquee_timer = NULL;
@@ -293,7 +296,7 @@ static void marquee_stop(void) {
   if (s_marquee_layer != NULL) {
     layer_set_hidden(s_marquee_layer, true);
   }
-  if (s_events_layer != NULL) {
+  if (was_active && s_events_layer != NULL) {
     layer_mark_dirty(s_events_layer);
   }
 }
@@ -331,7 +334,7 @@ static void marquee_tick(void *context) {
 }
 
 static void marquee_trigger_latest(void) {
-  if (s_anim != NULL || s_events_layer == NULL || s_marquee_layer == NULL) {
+  if (!s_visible || s_anim != NULL || s_events_layer == NULL || s_marquee_layer == NULL) {
     return;
   }
   // Ignore shake if already scrolling.
@@ -400,6 +403,9 @@ static void marquee_trigger_latest(void) {
 static void marquee_auto_start(void *context) {
   (void)context;
   s_marquee_timer = NULL;
+  if (!s_visible) {
+    return;
+  }
   marquee_trigger_latest();
 }
 
@@ -552,19 +558,30 @@ static void start_next_animation(void) {
   animation_schedule(s_anim);
 }
 
-static void on_plugin_event(EventSource source, EventColor color, const char *text) {
-  // Keep Auto theme in sync with the clock on every time event.
-  if (source == EVENT_SOURCE_TIME && s_config.theme_mode == THEME_AUTO) {
-    bool was_dark = s_is_dark;
-    refresh_theme();
-    if (s_is_dark != was_dark && s_window != NULL) {
-      window_set_background_color(s_window, bg_color());
-      if (s_events_layer != NULL) {
-        layer_mark_dirty(s_events_layer);
-      }
-    }
+static bool sync_auto_theme(void) {
+  if (s_config.theme_mode != THEME_AUTO) {
+    return false;
   }
-  if (text == NULL) {
+  bool was_dark = s_is_dark;
+  refresh_theme();
+  if (s_is_dark != was_dark && s_window != NULL) {
+    window_set_background_color(s_window, bg_color());
+    if (s_events_layer != NULL) {
+      layer_mark_dirty(s_events_layer);
+    }
+    return true;
+  }
+  return false;
+}
+
+static void on_plugin_tick(struct tm *tick_time, TimeUnits units_changed) {
+  (void)tick_time;
+  (void)units_changed;
+  sync_auto_theme();
+}
+
+static void on_plugin_event(EventSource source, EventColor color, const char *text) {
+  if (!s_visible || text == NULL) {
     return;
   }
   const EventEntry *prev = event_log_last_from_source(&s_log, source);
@@ -640,6 +657,7 @@ static void apply_config_message(DictionaryIterator *iter) {
     marquee_stop();
     refresh_theme();
     apply_font_size();
+    plugins_set_always_tick(s_config.theme_mode == THEME_AUTO);
     plugins_apply_config(&s_config);
     window_set_background_color(s_window, bg_color());
     if (s_events_layer != NULL) {
@@ -651,7 +669,9 @@ static void apply_config_message(DictionaryIterator *iter) {
 static void inbox_received_callback(DictionaryIterator *iter, void *context) {
   (void)context;
   apply_config_message(iter);
-  plugins_handle_message(iter);
+  if (s_visible) {
+    plugins_handle_message(iter);
+  }
 }
 
 static void inbox_dropped_callback(AppMessageResult reason, void *context) {
@@ -663,6 +683,50 @@ static void outbox_failed_callback(DictionaryIterator *failed, AppMessageResult 
   (void)failed;
   (void)context;
   APP_LOG(APP_LOG_LEVEL_WARNING, "AppMessage outbox failed: %d", (int)reason);
+}
+
+/************************** Visibility / Focus ***********************/
+
+static void set_tap_subscribed(bool subscribed) {
+  if (subscribed && !s_tap_subscribed) {
+    accel_tap_service_subscribe(tap_handler);
+    s_tap_subscribed = true;
+  } else if (!subscribed && s_tap_subscribed) {
+    accel_tap_service_unsubscribe();
+    s_tap_subscribed = false;
+  }
+}
+
+static void set_visible(bool visible) {
+  if (s_visible == visible) {
+    return;
+  }
+  s_visible = visible;
+  if (!visible) {
+    marquee_stop();
+    if (s_anim != NULL) {
+      animation_unschedule(s_anim);
+      s_anim = NULL;
+      s_scroll_offset = 0;
+    }
+    set_tap_subscribed(false);
+    plugins_set_visible(false);
+  } else {
+    plugins_set_visible(true);
+    set_tap_subscribed(true);
+    sync_auto_theme();
+    plugins_notify_focus(true);
+  }
+}
+
+static void will_focus_handler(bool in_focus) {
+  if (!in_focus) {
+    set_visible(false);
+  }
+}
+
+static void did_focus_handler(bool in_focus) {
+  set_visible(in_focus);
 }
 
 /************************** Window Lifecycle *************************/
@@ -695,7 +759,8 @@ static void window_load(Window *window) {
   }, NULL);
 #endif
 
-  accel_tap_service_subscribe(tap_handler);
+  s_visible = true;
+  set_tap_subscribed(true);
 
   event_log_init(&s_log);
   history_load();
@@ -706,7 +771,14 @@ static void window_load(Window *window) {
   app_message_register_outbox_failed(outbox_failed_callback);
   app_message_open(APPMESSAGE_INBOX_SIZE, APPMESSAGE_OUTBOX_SIZE);
 
+  plugins_set_tick_hook(on_plugin_tick);
+  plugins_set_always_tick(s_config.theme_mode == THEME_AUTO);
   plugins_init(on_plugin_event, &s_config);
+
+  app_focus_service_subscribe_handlers((AppFocusHandlers){
+    .will_focus = will_focus_handler,
+    .did_focus = did_focus_handler,
+  });
 
   // Scroll the newest overflowing line once shortly after opening.
   s_marquee_timer = app_timer_register(500, marquee_auto_start, NULL);
@@ -714,8 +786,10 @@ static void window_load(Window *window) {
 
 static void window_unload(Window *window) {
   (void)window;
+  app_focus_service_unsubscribe();
+  s_visible = false;
   plugins_deinit();
-  accel_tap_service_unsubscribe();
+  set_tap_subscribed(false);
   app_message_deregister_callbacks();
 
 #if PBL_API_EXISTS(unobstructed_area_service_unsubscribe)
@@ -729,7 +803,6 @@ static void window_unload(Window *window) {
     s_anim = NULL;
   }
 
-  config_save();
   history_save();
 
   layer_destroy(s_marquee_layer);

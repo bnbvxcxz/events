@@ -56,6 +56,14 @@ static void time_emit(struct tm *tick_time, EventEmitFn emit) {
   emit(EVENT_SOURCE_TIME, EVENT_COLOR_TIME, buff);
 }
 
+static void time_plugin_init(EventEmitFn emit) {
+  time_t now = time(NULL);
+  struct tm *t = localtime(&now);
+  if (t != NULL) {
+    time_emit(t, emit);
+  }
+}
+
 static void time_plugin_tick(struct tm *tick_time, TimeUnits units_changed, EventEmitFn emit) {
   (void)units_changed;
   uint8_t interval = (s_cfg != NULL && s_cfg->time_interval > 0) ? s_cfg->time_interval : 1;
@@ -287,8 +295,25 @@ static bool external_plugin_message(DictionaryIterator *iter, EventEmitFn emit) 
 
   EventColor color = EVENT_COLOR_ACCENT;
   Tuple *color_tuple = dict_find(iter, MESSAGE_KEY_EVENT_COLOR);
-  if (color_tuple != NULL && color_tuple->type == TUPLE_INT) {
-    int32_t c = color_tuple->value->int32;
+  if (color_tuple != NULL) {
+    int32_t c = -1;
+    if (color_tuple->type == TUPLE_INT) {
+      if (color_tuple->length == 1) {
+        c = color_tuple->value->int8;
+      } else if (color_tuple->length == 2) {
+        c = color_tuple->value->int16;
+      } else if (color_tuple->length == 4) {
+        c = color_tuple->value->int32;
+      }
+    } else if (color_tuple->type == TUPLE_UINT) {
+      if (color_tuple->length == 1) {
+        c = (int32_t)color_tuple->value->uint8;
+      } else if (color_tuple->length == 2) {
+        c = (int32_t)color_tuple->value->uint16;
+      } else if (color_tuple->length == 4) {
+        c = (int32_t)color_tuple->value->uint32;
+      }
+    }
     if (c >= EVENT_COLOR_DEFAULT && c <= EVENT_COLOR_ACCENT) {
       color = (EventColor)c;
     }
@@ -306,6 +331,7 @@ static EventPlugin s_plugins[] = {
   {
     .id = "time",
     .enabled = true,
+    .init = time_plugin_init,
     .tick = time_plugin_tick,
   },
   {

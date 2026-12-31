@@ -9,7 +9,7 @@ A rewrite of the [Events](https://github.com/C-D-Lewis/pebble-dev/tree/master/wa
 - Moved event sources into a plugin registry (`src/c/plugins.{h,c}`). Built-in sources cover `time` (12h/24h, configurable interval), `quiet_time`, `bluetooth`, `battery`, `focus` (off by default), and `health` step milestones (`PBL_HEALTH`).
 - Added phone-side sources in `src/pkjs/index.js` using Pebble 2.0+'s `Pebble.subscribeToSource()` preview API for `music/track`, `phone/phone_state`, and optional `calendar/event`.
 - On color watches, only the newest entry of each type stays bright; older ones dim to `GColorDarkGray`. If the latest active line overflows, it scrolls once on open and again on a wrist flick or firm tap.
-- Added a PebbleKit JS settings page for theme (Dark, Light, or scheduled Auto), text size (`Small` Terminus 12, `Normal` Terminus 15, `Large` Gothic 18, `XL` Gothic 24), time format and interval, vibration, and individual source toggles.
+- Added a PebbleKit JS settings page for theme (Dark, Light, or scheduled Auto), text size (`Small` Terminus 12, `Normal` Terminus 14, `Large` Gothic 18, `XL` Gothic 24), time format and interval, vibration, and individual source toggles.
 
 ## Building
 

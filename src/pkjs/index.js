@@ -496,7 +496,7 @@ function buildConfigUrl(settings) {
     '<p id="AUTO_ERR" class="err hidden">Dark and light start hours must be different.</p>',
     '<label>Text size <select id="CFG_FONT_SIZE">',
     '<option value="0"' + (settings.CFG_FONT_SIZE === 0 ? ' selected' : '') + '>Small (Terminus 12)</option>',
-    '<option value="1"' + (settings.CFG_FONT_SIZE === 1 ? ' selected' : '') + '>Normal (Terminus 15)</option>',
+    '<option value="1"' + (settings.CFG_FONT_SIZE === 1 ? ' selected' : '') + '>Normal (Terminus 14)</option>',
     '<option value="2"' + (settings.CFG_FONT_SIZE === 2 ? ' selected' : '') + '>Large (Gothic 18)</option>',
     '<option value="3"' + (settings.CFG_FONT_SIZE === 3 ? ' selected' : '') + '>XL (Gothic 24)</option>',
     '</select></label>',
